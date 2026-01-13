@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AI Resume ATS Analyzer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+:root {
+  --primary: #6a11cb;
+  --secondary: #2575fc;
+  --dark: #0f172a;
+  --light: #f8fafc;
+  --glass: rgba(255,255,255,0.15);
+}
+
+* {
+  box-sizing: border-box;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: linear-gradient(135deg, var(--primary), var(--secondary));
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: var(--light);
+}
+
+.container {
+  width: 95%;
+  max-width: 1100px;
+  background: var(--glass);
+  backdrop-filter: blur(18px);
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 25px 60px rgba(0,0,0,0.3);
+}
+
+header {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+header h1 {
+  font-size: 2.6rem;
+  margin: 0;
+}
+
+header p {
+  opacity: 0.85;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+}
+
+.card {
+  background: rgba(255,255,255,0.12);
+  border-radius: 16px;
+  padding: 20px;
+}
+
+label {
+  font-weight: 600;
+  display: block;
+  margin-bottom: 8px;
+}
+
+input[type="file"],
+textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: none;
+  padding: 12px;
+  background: rgba(255,255,255,0.9);
+  color: #000;
+  font-size: 14px;
+}
+
+textarea {
+  height: 220px;
+  resize: vertical;
+}
+
+button {
+  margin-top: 20px;
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: none;
+  font-size: 16px;
+  font-weight: bold;
+  background: linear-gradient(135deg, #00f2fe, #4facfe);
+  color: #0f172a;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 15px 35px rgba(0,0,0,0.35);
+}
+
+.loading {
+  display: none;
+  text-align: center;
+  margin-top: 20px;
+  font-weight: 600;
+}
+
+.spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid rgba(255,255,255,0.3);
+  border-top: 4px solid #00f2fe;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 15px auto;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.results {
+  display: none;
+  margin-top: 30px;
+  animation: fadeUp 0.5s ease;
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.result-card {
+  background: rgba(255,255,255,0.18);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 18px;
+}
+
+.result-card h3 {
+  margin-top: 0;
+  color: #00f2fe;
+}
+
+pre {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #f1f5f9;
+}
+
+footer {
+  text-align: center;
+  margin-top: 20px;
+  opacity: 0.7;
+  font-size: 13px;
+}
+
+@media(max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+  <header>
+    <h1>AI Resume ATS Analyzer</h1>
+    <p>Smart resume analysis powered by Gemini AI</p>
+  </header>
+
+  <form id="atsForm">
+    <div class="grid">
+      <div class="card">
+        <label>📄 Upload Resume (PDF)</label>
+        <input type="file" id="resume" accept=".pdf" required>
+      </div>
+
+      <div class="card">
+        <label>🧾 Job Description</label>
+        <textarea id="jobDescription" placeholder="Paste job description here..." required></textarea>
+      </div>
+    </div>
+
+    <button type="submit">🚀 Analyze Resume</button>
+  </form>
+
+  <div class="loading" id="loading">
+    Analyzing your profile...
+    <div class="spinner"></div>
+  </div>
+
+  <div class="results" id="results">
+    <div class="result-card">
+      <h3>📌 Parsed Resume</h3>
+      <pre id="parsedResume"></pre>
+    </div>
+
+    <div class="result-card">
+      <h3>📋 Parsed Job Description</h3>
+      <pre id="parsedJD"></pre>
+    </div>
+
+    <div class="result-card">
+      <h3>📊 ATS Match Result</h3>
+      <pre id="atsResult"></pre>
+    </div>
+  </div>
+
+  <footer>
+    © 2026 AI ATS Resume Analyzer | Built with Flask & Gemini
+  </footer>
+</div>
+
+<script>
+const form = document.getElementById("atsForm");
+const loading = document.getElementById("loading");
+const results = document.getElementById("results");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loading.style.display = "block";
+  results.style.display = "none";
+
+  const formData = new FormData();
+  formData.append("resume", document.getElementById("resume").files[0]);
+  formData.append("job_description", document.getElementById("jobDescription").value);
+
+  try {
+    const response = await fetch("/analyze", {
+      method: "POST",
+      body: formData
+    });
+
+    const data = await response.json();
+
+    loading.style.display = "none";
+    results.style.display = "block";
+
+    document.getElementById("parsedResume").textContent =
+      data.parsed_resume || "No data";
+
+    document.getElementById("parsedJD").textContent =
+      data.parsed_job_description || "No data";
+
+    document.getElementById("atsResult").textContent =
+      data.ats_result || "No data";
+
+  } catch (err) {
+    loading.style.display = "none";
+    alert("Server error. Make sure Flask is running.");
+  }
+});
+</script>
+
+</body>
+</html>
